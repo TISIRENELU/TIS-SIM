@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TIS Licensor 分潤模擬器 v4.1</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Microsoft JhengHei", "PingFang TC", Arial, sans-serif;
+    background: #F5F7FA;
+    color: #1F2937;
+    line-height: 1.5;
+    padding: 20px;
+    min-height: 100vh;
+  }
+
+  header {
+    background: linear-gradient(135deg, #1F4E79 0%, #2E75B6 100%);
+    color: white;
+    padding: 28px 32px;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    margin-bottom: 24px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  header .left h1 { font-size: 24px; font-weight: 700; }
+  header .left .subtitle { font-size: 13px; opacity: 0.85; margin-top: 4px; }
+  header .left .meta-info { font-size: 13px; opacity: 0.95; margin-top: 10px; font-weight: 500; }
+  header .right { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+  .refresh-btn {
+    background: #38761D;
+    color: white;
+    border: none;
+    padding: 14px 28px;
+    font-size: 16px;
+    font-weight: 600;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  }
+  .refresh-btn:hover { background: #2D5C16; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+  .refresh-btn:active { transform: translateY(0); }
+  .refresh-hint { font-size: 11px; opacity: 0.8; text-align: right; }
+
+  section {
+    background: white;
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 24px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  }
+  section h2 {
+    font-size: 18px;
+    color: #1F4E79;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid #E5E7EB;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  details {
+    background: white;
+    border-radius: 12px;
+    padding: 16px 24px;
+    margin-bottom: 24px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  }
+  details summary {
+    cursor: pointer;
+    font-size: 15px;
+    font-weight: 600;
+    color: #1F4E79;
+    padding: 8px 0;
+    user-select: none;
+  }
+  details[open] summary { margin-bottom: 16px; padding-bottom: 12px; border-bottom: 2px solid #E5E7EB; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #E5E7EB; }
+  th {
+    background: #F3F4F6;
+    font-weight: 600;
+    color: #374151;
+    font-size: 12px;
+    letter-spacing: 0.02em;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+  }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.main-row:hover td { background: #F9FAFB; }
+  tr.main-row { cursor: pointer; }
+  tr.main-row.expanded td { background: #F0F4F8 !important; font-weight: 500; }
+  .expand-ind { display: inline-block; width: 14px; color: #6B7280; transition: transform 0.15s; }
+  tr.main-row.expanded .expand-ind { transform: rotate(90deg); }
+  .total-row td { background: #FEF3C7; border-top: 2px solid #F59E0B; font-weight: 600; }
+  .no-data { text-align: center; color: #9CA3AF; padding: 40px; }
+
+  /* Color coding for column groups */
+  .col-lic-a { background: #FEF2F2; }
+  .col-lic-b { background: #ECFDF5; }
+  .col-lic-c { background: #EFF6FF; }
+  .col-tis   { background: #FEF9C3; }
+  .col-vat   { background: #F3E8FF; }
+  .col-total { background: #E0F2FE; font-weight: 600; }
+  th.col-lic-a { background: #FCA5A5; color: #7F1D1D; }
+  th.col-lic-b { background: #6EE7B7; color: #064E3B; }
+  th.col-lic-c { background: #93C5FD; color: #1E3A8A; }
+  th.col-tis   { background: #FDE047; color: #713F12; }
+  th.col-vat   { background: #C4B5FD; color: #4C1D95; }
+  th.col-total { background: #38BDF8; color: #082F49; }
+
+  /* Sub-row (expanded) */
+  tr.sub-row td {
+    background: #FAFBFC;
+    padding: 0 12px;
+    border-bottom: 1px solid #E5E7EB;
+  }
+  tr.sub-row.hidden { display: none; }
+  .sub-content { padding: 12px 8px; }
+  .sub-title { font-size: 11px; color: #6B7280; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+  table.sub-table { width: 100%; font-size: 12px; }
+  table.sub-table th, table.sub-table td {
+    padding: 6px 10px;
+    border: 1px solid #E5E7EB;
+  }
+  table.sub-table th { background: #E5E7EB; color: #374151; position: static; }
+  table.sub-table .lic-label { font-weight: 600; }
+  table.sub-table .row-lic-a { background: #FEF2F2; }
+  table.sub-table .row-lic-b { background: #ECFDF5; }
+  table.sub-table .row-lic-c { background: #EFF6FF; }
+  table.sub-table tr.row-total td { background: #FEF3C7; font-weight: 600; border-top: 2px solid #F59E0B; }
+  .qty-small { font-size: 10px; color: #9CA3AF; margin-left: 4px; }
+
+  .tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 16px;
+    background: #F3F4F6;
+    border-radius: 8px;
+    padding: 4px;
+    flex-wrap: wrap;
+  }
+  .tab {
+    padding: 10px 18px;
+    border: none;
+    background: transparent;
+    color: #6B7280;
+    cursor: pointer;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 500;
+    transition: all 0.15s;
+    flex: 1;
+    min-width: 100px;
+  }
+  .tab:hover { background: white; color: #1F4E79; }
+  .tab.active { background: #1F4E79; color: white; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+
+  .detail-summary {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+    font-size: 13px;
+  }
+  .stat-card {
+    background: #F9FAFB;
+    padding: 10px 14px;
+    border-radius: 8px;
+    border: 1px solid #E5E7EB;
+    min-width: 120px;
+  }
+  .stat-card .label { font-size: 11px; color: #6B7280; }
+  .stat-card .value { font-size: 16px; font-weight: 600; color: #1F2937; margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+  .table-scroll { max-height: 70vh; overflow-y: auto; border: 1px solid #E5E7EB; border-radius: 8px; }
+
+  .helper-text { font-size: 12px; color: #6B7280; margin-bottom: 12px; font-style: italic; }
+
+  footer {
+    text-align: center;
+    color: #6B7280;
+    font-size: 12px;
+    padding: 24px;
+    border-top: 1px solid #E5E7EB;
+    margin-top: 24px;
+  }
+
+  @media print {
+    body { background: white; padding: 0; }
+    .refresh-btn { display: none; }
+    section, details, header { box-shadow: none; page-break-inside: avoid; }
+    tr.sub-row { display: table-row !important; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="left">
+    <h1>📊 TIS Licensor 分潤模擬器</h1>
+    <div class="subtitle">1~100 隨機專利包 · 動態季度範圍 · v4.1</div>
+    <div class="meta-info" id="meta-info"></div>
+  </div>
+  <div class="right">
+    <button class="refresh-btn" onclick="generateAndRender()">🔄 重新生成樣本</button>
+    <div class="refresh-hint">每次點擊 = 全新隨機 1~100 包</div>
+  </div>
+</header>
+
+<details>
+<summary>📋 費率設定 (點此展開)</summary>
+<table>
+  <thead><tr><th>項目</th><th class="num">比率</th><th>金流邏輯</th></tr></thead>
+  <tbody>
+    <tr><td>含稅授權營收</td><td class="num"><strong>100.00%</strong></td><td>Licensee 支付總額</td></tr>
+    <tr><td>VAT 5% → 國稅局</td><td class="num">4.76%</td><td>= 100% × (1 − 1/1.05)</td></tr>
+    <tr><td>TIS 平台營運費 15%</td><td class="num">14.29%</td><td>= 95.24% × 15%</td></tr>
+    <tr><td>TIS 池分潤 25%</td><td class="num">20.24%</td><td>= 95.24% × 85% × 25%</td></tr>
+    <tr><td><strong>TIS 合計</strong></td><td class="num"><strong>34.52%</strong></td><td>平台費 14.29% + 池分潤 20.24%</td></tr>
+    <tr><td><strong>Licensor 池</strong></td><td class="num"><strong>60.71%</strong></td><td>= 95.24% × 85% × 75%；依 Licensor 加權 ÷ 51.7 分配</td></tr>
+  </tbody>
+</table>
+<table style="margin-top:16px">
+  <thead><tr><th>tier</th><th class="num">權重</th><th class="num">標準件數</th><th class="num">加權小計</th></tr></thead>
+  <tbody>
+    <tr><td>S</td><td class="num">3.0</td><td class="num">5</td><td class="num">15.0</td></tr>
+    <tr><td>A</td><td class="num">2.0</td><td class="num">6</td><td class="num">12.0</td></tr>
+    <tr><td>B</td><td class="num">1.5</td><td class="num">9</td><td class="num">13.5</td></tr>
+    <tr><td>C</td><td class="num">1.2</td><td class="num">6</td><td class="num">7.2</td></tr>
+    <tr><td>D</td><td class="num">1.0</td><td class="num">4</td><td class="num">4.0</td></tr>
+    <tr class="total-row"><td><strong>合計</strong></td><td></td><td class="num"><strong>30</strong></td><td class="num"><strong>51.7</strong></td></tr>
+  </tbody>
+</table>
+<p style="margin-top:12px; font-size:12px; color:#6B7280">
+  套餐定價 (統一): 月費 NT$9,990 含稅 ·
+  期別 3個月 ×1.0 / 6個月 ×0.95 / 1年 ×0.90 ·
+  天數依起始日 B 案精算 (月底起始日延伸到結束月底) ·
+  起始日隨機落於 2026/1/1 ~ 2027/12/31 區間
+</p>
+</details>
+
+<section>
+  <h2>📊 季度摘要</h2>
+  <div style="overflow-x:auto"><table id="summary-table"></table></div>
+</section>
+
+<section>
+  <h2>📦 每季專利包明細</h2>
+  <div class="tabs" id="quarter-tabs"></div>
+  <div class="detail-summary" id="detail-stats"></div>
+  <div class="helper-text">💡 點任一專利包列展開 SABCD 分級明細 (顯示各 Licensor 各級別分潤金額與件數)</div>
+  <div class="table-scroll"><table id="detail-table"></table></div>
+</section>
+
+<footer>
+  TIS Licensor 分潤模擬器 v4.1 · 資料為隨機模擬，僅供業務 demo · 計算邏輯依 BP §6.3 Per-Patent-Per-Day
+</footer>
+
+<script>
+// ============ 常數 ============
+const MSRP = 9990;
+const PERIODS = [
+  { name: '3個月', months: 3, discount: 1.0 },
+  { name: '6個月', months: 6, discount: 0.95 },
+  { name: '1年', months: 12, discount: 0.90 }
+];
+const TIER_WEIGHTS = { S: 3.0, A: 2.0, B: 1.5, C: 1.2, D: 1.0 };
+const STANDARD = { S: 5, A: 6, B: 9, C: 6, D: 4 };
+const TIERS = ['S','A','B','C','D'];
+const SIGMA_WEIGHT = 51.7;
+const RATE_VAT = 1 - 1/1.05;
+const RATE_PLATFORM = (1/1.05) * 0.15;
+const RATE_TIS_POOL = (1/1.05) * 0.85 * 0.25;
+const RATE_TIS_TOTAL = RATE_PLATFORM + RATE_TIS_POOL;
+const RATE_SUPPLIER = (1/1.05) * 0.85 * 0.75;
+
+// 起始日隨機區間 (寬範圍，季度動態決定)
+const START_RANGE_BEGIN = new Date(2026, 0, 1);    // 2026/1/1
+const START_RANGE_END = new Date(2027, 11, 31);    // 2027/12/31
+
+// ============ 工具 ============
+const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+const randChoice = arr => arr[Math.floor(Math.random() * arr.length)];
+
+function isEndOfMonth(d) {
+  const next = new Date(d);
+  next.setDate(d.getDate() + 1);
+  return next.getMonth() !== d.getMonth();
+}
+
+function addMonthsExcelEDATE(d, m) {
+  const targetMonth = d.getMonth() + m;
+  const targetYear = d.getFullYear() + Math.floor(targetMonth / 12);
+  const actualMonth = ((targetMonth % 12) + 12) % 12;
+  const lastDay = new Date(targetYear, actualMonth + 1, 0).getDate();
+  return new Date(targetYear, actualMonth, Math.min(d.getDate(), lastDay));
+}
+
+function calcEndDate(start, months) {
+  if (isEndOfMonth(start)) {
+    const targetMonth = start.getMonth() + months;
+    const targetYear = start.getFullYear() + Math.floor(targetMonth / 12);
+    const actualMonth = ((targetMonth % 12) + 12) % 12;
+    return new Date(targetYear, actualMonth + 1, 0);
+  } else {
+    const edate = addMonthsExcelEDATE(start, months);
+    return new Date(edate.getTime() - 86400000);
+  }
+}
+
+const daysBetween = (d1, d2) => Math.round((d2 - d1) / 86400000) + 1;
+const fmtDate = d => `${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')}`;
+const fmtNT = n => 'NT$' + Math.round(n).toLocaleString();
+const fmtNTSmall = n => Math.round(n).toLocaleString();
+
+// ============ 季度動態計算 ============
+function quarterStartOf(d) {
+  const q = Math.floor(d.getMonth() / 3);
+  return new Date(d.getFullYear(), q * 3, 1);
+}
+function quarterEndOf(d) {
+  const q = Math.floor(d.getMonth() / 3);
+  return new Date(d.getFullYear(), q * 3 + 3, 0);
+}
+function quarterLabel(d) {
+  const q = Math.floor(d.getMonth() / 3) + 1;
+  return `${d.getFullYear()} Q${q}`;
+}
+function nextQuarterStart(d) {
+  const q = Math.floor(d.getMonth() / 3);
+  return new Date(d.getFullYear(), q * 3 + 3, 1);
+}
+
+function computeDynamicQuarters(packages) {
+  if (packages.length === 0) return [];
+  let minS = packages[0].start;
+  let maxE = packages[0].end;
+  for (const p of packages) {
+    if (p.start < minS) minS = p.start;
+    if (p.end > maxE) maxE = p.end;
+  }
+  const quarters = [];
+  let qS = quarterStartOf(minS);
+  const finalQS = quarterStartOf(maxE);
+  while (qS <= finalQS) {
+    quarters.push({
+      name: quarterLabel(qS),
+      start: new Date(qS),
+      end: quarterEndOf(qS)
+    });
+    qS = nextQuarterStart(qS);
+  }
+  return quarters;
+}
+
+// ============ 產包 ============
+function generatePackage(seq) {
+  const period = randChoice(PERIODS);
+  const rangeDays = daysBetween(START_RANGE_BEGIN, START_RANGE_END) - 1;
+  const offset = randInt(0, rangeDays);
+  const start = new Date(START_RANGE_BEGIN);
+  start.setDate(start.getDate() + offset);
+  const end = calcEndDate(start, period.months);
+  const days = daysBetween(start, end);
+  const contract = MSRP * period.months * period.discount;
+
+  const nLic = randChoice([2, 3]);
+  const allLic = ['A', 'B', 'C'];
+  let active;
+  if (nLic === 2) {
+    const inactiveIdx = randInt(0, 2);
+    active = allLic.filter((_, i) => i !== inactiveIdx);
+  } else {
+    active = [...allLic];
+  }
+
+  const allocation = { A: {}, B: {}, C: {} };
+  for (const lic of allLic) for (const t of TIERS) allocation[lic][t] = 0;
+  for (const tier of TIERS) {
+    const total = STANDARD[tier];
+    if (active.length === 3) {
+      const a = randInt(0, total);
+      const b = randInt(0, total - a);
+      allocation[active[0]][tier] = a;
+      allocation[active[1]][tier] = b;
+      allocation[active[2]][tier] = total - a - b;
+    } else {
+      const a = randInt(0, total);
+      allocation[active[0]][tier] = a;
+      allocation[active[1]][tier] = total - a;
+    }
+  }
+
+  const weights = { A: 0, B: 0, C: 0 };
+  for (const lic of allLic) {
+    for (const tier of TIERS) {
+      weights[lic] += allocation[lic][tier] * TIER_WEIGHTS[tier];
+    }
+  }
+
+  return { seq, period: period.name, months: period.months, discount: period.discount,
+           start, end, days, contract, nLic, active, allocation, weights };
+}
+
+// ============ 該季分潤計算 ============
+function quarterBreakdown(pkg, q) {
+  const effStart = new Date(Math.max(pkg.start.getTime(), q.start.getTime()));
+  const effEnd = new Date(Math.min(pkg.end.getTime(), q.end.getTime()));
+  if (effStart > effEnd) {
+    return { days: 0, contract: 0, A: 0, B: 0, C: 0, TIS: 0, VAT: 0,
+             tierBreakdown: null };
+  }
+  const days = daysBetween(effStart, effEnd);
+  const contractInQ = (days / pkg.days) * pkg.contract;
+  const supplierPoolInQ = contractInQ * RATE_SUPPLIER;
+
+  // 各 Licensor 各 tier 分潤
+  const tierBreakdown = { A: {}, B: {}, C: {} };
+  for (const lic of ['A','B','C']) {
+    for (const tier of TIERS) {
+      const cnt = pkg.allocation[lic][tier];
+      // amount = supplier_pool × (cnt × tier_weight) / 51.7
+      tierBreakdown[lic][tier] = {
+        count: cnt,
+        amount: supplierPoolInQ * cnt * TIER_WEIGHTS[tier] / SIGMA_WEIGHT
+      };
+    }
+  }
+
+  return {
+    days, contract: contractInQ,
+    A: supplierPoolInQ * pkg.weights.A / SIGMA_WEIGHT,
+    B: supplierPoolInQ * pkg.weights.B / SIGMA_WEIGHT,
+    C: supplierPoolInQ * pkg.weights.C / SIGMA_WEIGHT,
+    TIS: contractInQ * RATE_TIS_TOTAL,
+    VAT: contractInQ * RATE_VAT,
+    tierBreakdown
+  };
+}
+
+// ============ 狀態 ============
+let allPackages = [];
+let dynamicQuarters = [];
+let selectedQuarter = 0;
+let expandedRows = new Set();  // pkg seq numbers that are expanded
+
+function generateAndRender() {
+  const N = randInt(1, 100);
+  allPackages = [];
+  for (let i = 0; i < N; i++) {
+    allPackages.push(generatePackage(i + 1));
+  }
+  dynamicQuarters = computeDynamicQuarters(allPackages);
+  selectedQuarter = 0;
+  expandedRows.clear();
+  render();
+}
+
+function render() {
+  renderMeta();
+  renderSummary();
+  renderTabs();
+  renderDetail();
+}
+
+function renderMeta() {
+  const N = allPackages.length;
+  const totalContract = allPackages.reduce((s, p) => s + p.contract, 0);
+  const qSpan = dynamicQuarters.length > 0
+    ? `${dynamicQuarters[0].name} ~ ${dynamicQuarters[dynamicQuarters.length-1].name} (${dynamicQuarters.length} 季)`
+    : '無資料';
+  document.getElementById('meta-info').innerHTML =
+    `共 <strong>${N}</strong> 個專利包 · ${qSpan} · 合約應收總額 ${fmtNT(totalContract)}`;
+}
+
+function renderSummary() {
+  const summaries = dynamicQuarters.map(q => {
+    const s = { name: q.name, A: 0, B: 0, C: 0, TIS: 0, VAT: 0, contract: 0 };
+    for (const p of allPackages) {
+      const bd = quarterBreakdown(p, q);
+      s.A += bd.A; s.B += bd.B; s.C += bd.C;
+      s.TIS += bd.TIS; s.VAT += bd.VAT; s.contract += bd.contract;
+    }
+    return s;
+  });
+  const tot = summaries.reduce((acc, s) => {
+    acc.A += s.A; acc.B += s.B; acc.C += s.C;
+    acc.TIS += s.TIS; acc.VAT += s.VAT; acc.contract += s.contract;
+    return acc;
+  }, { A: 0, B: 0, C: 0, TIS: 0, VAT: 0, contract: 0 });
+
+  const html = `
+    <thead>
+      <tr>
+        <th>季度</th>
+        <th class="col-lic-a num">Licensor A</th>
+        <th class="col-lic-b num">Licensor B</th>
+        <th class="col-lic-c num">Licensor C</th>
+        <th class="col-tis num">TIS</th>
+        <th class="col-vat num">VAT 5%</th>
+        <th class="col-total num">含稅總額</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${summaries.map(s => `
+        <tr>
+          <td><strong>${s.name}</strong></td>
+          <td class="col-lic-a num">${fmtNT(s.A)}</td>
+          <td class="col-lic-b num">${fmtNT(s.B)}</td>
+          <td class="col-lic-c num">${fmtNT(s.C)}</td>
+          <td class="col-tis num">${fmtNT(s.TIS)}</td>
+          <td class="col-vat num">${fmtNT(s.VAT)}</td>
+          <td class="col-total num">${fmtNT(s.contract)}</td>
+        </tr>
+      `).join('')}
+      <tr class="total-row">
+        <td><strong>合計</strong></td>
+        <td class="col-lic-a num">${fmtNT(tot.A)}</td>
+        <td class="col-lic-b num">${fmtNT(tot.B)}</td>
+        <td class="col-lic-c num">${fmtNT(tot.C)}</td>
+        <td class="col-tis num">${fmtNT(tot.TIS)}</td>
+        <td class="col-vat num">${fmtNT(tot.VAT)}</td>
+        <td class="col-total num">${fmtNT(tot.contract)}</td>
+      </tr>
+    </tbody>
+  `;
+  document.getElementById('summary-table').innerHTML = html;
+}
+
+function renderTabs() {
+  const container = document.getElementById('quarter-tabs');
+  if (dynamicQuarters.length === 0) {
+    container.innerHTML = '<div style="color:#9CA3AF; padding:20px">無資料</div>';
+    return;
+  }
+  const counts = dynamicQuarters.map(q => allPackages.filter(p => {
+    const bd = quarterBreakdown(p, q);
+    return bd.days > 0;
+  }).length);
+  container.innerHTML = dynamicQuarters.map((q, i) => `
+    <button class="tab ${i === selectedQuarter ? 'active' : ''}" data-idx="${i}">
+      ${q.name} <span style="opacity:0.7; font-size:11px">(${counts[i]} 包)</span>
+    </button>
+  `).join('');
+  container.querySelectorAll('.tab').forEach(btn => {
+    btn.onclick = () => {
+      selectedQuarter = parseInt(btn.dataset.idx);
+      expandedRows.clear();
+      renderTabs();
+      renderDetail();
+    };
+  });
+}
+
+function renderDetail() {
+  if (dynamicQuarters.length === 0) {
+    document.getElementById('detail-stats').innerHTML = '';
+    document.getElementById('detail-table').innerHTML = '<tbody><tr><td class="no-data">無資料</td></tr></tbody>';
+    return;
+  }
+
+  const q = dynamicQuarters[selectedQuarter];
+  const rows = allPackages
+    .map(p => ({ pkg: p, bd: quarterBreakdown(p, q) }))
+    .filter(r => r.bd.days > 0)
+    .sort((a, b) => b.bd.contract - a.bd.contract);
+
+  const qSum = rows.reduce((acc, r) => {
+    acc.A += r.bd.A; acc.B += r.bd.B; acc.C += r.bd.C;
+    acc.TIS += r.bd.TIS; acc.VAT += r.bd.VAT; acc.contract += r.bd.contract;
+    return acc;
+  }, { A: 0, B: 0, C: 0, TIS: 0, VAT: 0, contract: 0 });
+
+  document.getElementById('detail-stats').innerHTML = `
+    <div class="stat-card"><div class="label">${q.name} 有效包數</div><div class="value">${rows.length}</div></div>
+    <div class="stat-card col-lic-a"><div class="label">Licensor A</div><div class="value">${fmtNT(qSum.A)}</div></div>
+    <div class="stat-card col-lic-b"><div class="label">Licensor B</div><div class="value">${fmtNT(qSum.B)}</div></div>
+    <div class="stat-card col-lic-c"><div class="label">Licensor C</div><div class="value">${fmtNT(qSum.C)}</div></div>
+    <div class="stat-card col-tis"><div class="label">TIS</div><div class="value">${fmtNT(qSum.TIS)}</div></div>
+    <div class="stat-card col-vat"><div class="label">VAT</div><div class="value">${fmtNT(qSum.VAT)}</div></div>
+    <div class="stat-card col-total"><div class="label">含稅總額</div><div class="value">${fmtNT(qSum.contract)}</div></div>
+  `;
+
+  let tbodyHtml = '';
+  for (const r of rows) {
+    const isExpanded = expandedRows.has(r.pkg.seq);
+    tbodyHtml += `
+      <tr class="main-row ${isExpanded ? 'expanded' : ''}" data-pkg="${r.pkg.seq}">
+        <td><span class="expand-ind">▶</span> ${r.pkg.seq}</td>
+        <td>${r.pkg.period}</td>
+        <td>${fmtDate(r.pkg.start)}</td>
+        <td>${fmtDate(r.pkg.end)}</td>
+        <td class="num">${r.bd.days}</td>
+        <td>${r.pkg.active.join('+')}</td>
+        <td class="col-lic-a num">${r.bd.A > 0 ? fmtNT(r.bd.A) : '—'}</td>
+        <td class="col-lic-b num">${r.bd.B > 0 ? fmtNT(r.bd.B) : '—'}</td>
+        <td class="col-lic-c num">${r.bd.C > 0 ? fmtNT(r.bd.C) : '—'}</td>
+        <td class="col-tis num">${fmtNT(r.bd.TIS)}</td>
+        <td class="col-vat num">${fmtNT(r.bd.VAT)}</td>
+        <td class="col-total num">${fmtNT(r.bd.contract)}</td>
+      </tr>
+      <tr class="sub-row ${isExpanded ? '' : 'hidden'}" data-pkg="${r.pkg.seq}">
+        <td colspan="12">
+          <div class="sub-content">
+            <div class="sub-title">📐 包 #${r.pkg.seq} 該季各 Licensor 分級分潤 (S/A/B/C/D)</div>
+            ${renderSubTable(r.pkg, r.bd)}
+          </div>
+        </td>
+      </tr>
+    `;
+  }
+
+  const html = `
+    <thead>
+      <tr>
+        <th>包號</th>
+        <th>期別</th>
+        <th>起始日</th>
+        <th>結束日</th>
+        <th class="num">該季<br>天數</th>
+        <th>Licensors</th>
+        <th class="col-lic-a num">A</th>
+        <th class="col-lic-b num">B</th>
+        <th class="col-lic-c num">C</th>
+        <th class="col-tis num">TIS</th>
+        <th class="col-vat num">VAT</th>
+        <th class="col-total num">含稅金額</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${rows.length === 0 ? '<tr><td colspan="12" class="no-data">該季無有效專利包</td></tr>' : tbodyHtml}
+    </tbody>
+  `;
+  document.getElementById('detail-table').innerHTML = html;
+
+  // 綁定 click 展開
+  document.querySelectorAll('#detail-table tr.main-row').forEach(tr => {
+    tr.onclick = () => {
+      const pkgId = parseInt(tr.dataset.pkg);
+      if (expandedRows.has(pkgId)) expandedRows.delete(pkgId);
+      else expandedRows.add(pkgId);
+      renderDetail();
+    };
+  });
+}
+
+function renderSubTable(pkg, bd) {
+  // 計算各 Licensor 各 tier 的金額；TIS 與 VAT 只列每包合計
+  let html = `<table class="sub-table">
+    <thead>
+      <tr>
+        <th></th>
+        <th class="num">S (件)</th>
+        <th class="num">A (件)</th>
+        <th class="num">B (件)</th>
+        <th class="num">C (件)</th>
+        <th class="num">D (件)</th>
+        <th class="num">合計</th>
+      </tr>
+    </thead>
+    <tbody>`;
+
+  for (const lic of ['A','B','C']) {
+    if (!pkg.active.includes(lic)) continue;  // 不顯示未參與的 Licensor
+    const tb = bd.tierBreakdown[lic];
+    const licTotal = TIERS.reduce((s, t) => s + tb[t].amount, 0);
+    html += `<tr class="row-lic-${lic.toLowerCase()}">
+      <td class="lic-label">Licensor ${lic}</td>`;
+    for (const tier of TIERS) {
+      const cell = tb[tier];
+      if (cell.count === 0) {
+        html += `<td class="num" style="color:#D1D5DB">—</td>`;
+      } else {
+        html += `<td class="num">${fmtNTSmall(cell.amount)}<span class="qty-small">(${cell.count}件)</span></td>`;
+      }
+    }
+    html += `<td class="num"><strong>${fmtNT(licTotal)}</strong></td></tr>`;
+  }
+
+  // 各 tier 合計列 (= Licensor 池 / 51.7 × tier_weight × tier_count_total)
+  html += `<tr class="row-total">
+    <td><strong>Licensor 池</strong></td>`;
+  let supplierTotal = 0;
+  for (const tier of TIERS) {
+    let tierSum = 0;
+    let cntSum = 0;
+    for (const lic of ['A','B','C']) {
+      tierSum += bd.tierBreakdown[lic][tier].amount;
+      cntSum += bd.tierBreakdown[lic][tier].count;
+    }
+    supplierTotal += tierSum;
+    html += `<td class="num">${fmtNTSmall(tierSum)}<span class="qty-small">(${cntSum}件)</span></td>`;
+  }
+  html += `<td class="num"><strong>${fmtNT(supplierTotal)}</strong></td></tr>`;
+
+  html += `</tbody></table>`;
+
+  // TIS 與 VAT 補一句說明 (不分級)
+  html += `<div style="margin-top:8px; font-size:11px; color:#6B7280">
+    💡 該包該季 TIS = <strong>${fmtNT(bd.TIS)}</strong> · VAT = <strong>${fmtNT(bd.VAT)}</strong> · 含稅 = <strong>${fmtNT(bd.contract)}</strong>
+    (TIS/VAT 不分專利級別，每包整體計算)
+  </div>`;
+
+  return html;
+}
+
+// 初次載入
+generateAndRender();
+</script>
+
+</body>
+</html>
